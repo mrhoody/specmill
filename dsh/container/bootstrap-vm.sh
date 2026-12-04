@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Prepares a fresh Ubuntu 24.04 or Debian 12 VM to deploy Specmill: it hardens the VM, then builds the Specmill
-# container (dsh/container/run.sh: DSH with dsh-superagent and clean-reviewer) for an unprivileged user to run.
+# image (dsh/container/run.sh: DSH with dsh-superagent and clean-reviewer, and optionally Spec Buddy in a second
+# container) for an unprivileged user to run.
 # Why, and the full instructions: dsh/container/README.md.
 #
 # Run once as your admin user, who must already log in with an SSH key and have sudo:
@@ -100,7 +101,8 @@ AllowUsers $ADMIN_USER $SERVICE_USER
 MaxAuthTries 3
 LoginGraceTime 30
 X11Forwarding no
-# The panel is reached through a local tunnel (ssh -L 3082:127.0.0.1:3082); nothing else needs forwarding.
+# The panels are reached through local tunnels (ssh -L 3082:127.0.0.1:3082, and -L 3083:127.0.0.1:3083 for Spec Buddy);
+# nothing else needs forwarding.
 AllowAgentForwarding no
 AllowStreamLocalForwarding no
 GatewayPorts no
@@ -239,6 +241,13 @@ Done. Next, from your own machine:
   export DEEPSEEK_API_KEY=...  AGENT_GH_TOKEN=...  SUPERAGENT_REPO=owner/name
   DETACH=1 ~/specmill/dsh/container/run.sh
   docker logs specmill-superagent | grep token=     # the panel URL; open it while the tunnel is up
+
+Optionally, Spec Buddy in a second container (add -L 3083:127.0.0.1:3083 to the ssh command for its panel):
+
+  export SPEC_BUDDY_GH_TOKEN=...  SLACK_APP_TOKEN=xapp-...  SLACK_BOT_TOKEN=xoxb-...  AGENT_LOGIN=<agent login>
+  export SPEC_BUDDY_SLACK_USERS=...  SPEC_BUDDY_SLACK_CHANNELS=...
+  SERVICE=spec-buddy DETACH=1 ~/specmill/dsh/container/run.sh
+  docker logs specmill-spec-buddy | grep token=
 
 $SERVICE_USER has no sudo. Administer the VM as $ADMIN_USER.
 EOF

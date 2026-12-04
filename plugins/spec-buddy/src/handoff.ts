@@ -40,13 +40,18 @@ export const spawnRunner: CommandRunner = (command, args, { env, input, timeoutM
 
 const now = (): string => new Date().toISOString()
 
-/** Reads the login and account type `gh` is authenticated as in `configDir`. */
-export async function readIdentity(run: CommandRunner, configDir: string): Promise<GithubIdentity> {
+/** The environment every `gh` call runs with: Spec Buddy's own `GH_CONFIG_DIR`, and no inherited token. */
+export function ghEnv(configDir: string): NodeJS.ProcessEnv {
   const env: NodeJS.ProcessEnv = { ...process.env, GH_CONFIG_DIR: configDir }
   // Inherited tokens would silently override the dedicated machine-user login.
   delete env.GH_TOKEN
   delete env.GITHUB_TOKEN
-  const result = await run('gh', ['api', 'user', '--jq', '.login + "\t" + .type'], { env, timeoutMs: 20_000 })
+  return env
+}
+
+/** Reads the login and account type `gh` is authenticated as in `configDir`. */
+export async function readIdentity(run: CommandRunner, configDir: string): Promise<GithubIdentity> {
+  const result = await run('gh', ['api', 'user', '--jq', '.login + "\t" + .type'], { env: ghEnv(configDir), timeoutMs: 20_000 })
   if (result.code !== 0) throw new HandoffError(`gh api user failed: ${(result.stderr || result.stdout).trim() || `exit ${result.code}`}`)
   const [login, type] = result.stdout.trim().split('\t')
   if (!login) throw new HandoffError('gh api user returned no login')
@@ -110,16 +115,17 @@ export class Handoff {
     const { health } = await this.identity()
     if (health.state !== 'ready') throw new HandoffError(health.detail)
     const issue = renderIssue(conversation, this.config.github.agentLogin)
-    const env: NodeJS.ProcessEnv = { ...process.env, GH_CONFIG_DIR: this.config.github.configDir }
-    delete env.GH_TOKEN
-    delete env.GITHUB_TOKEN
+    const env = ghEnv(this.config.github.configDir)
     const result = await this.run('gh', ['issue', 'create', '--repo', this.config.github.repo, '--title', issue.title,
       '--body-file', '-'], { env, input: issue.body, timeoutMs: 60_000 })
     if (result.code !== 0) throw new HandoffError(`gh issue create failed: ${(result.stderr || result.stdout).trim() || `exit ${result.code}`}`)
     const url = issueUrlOf(result.stdout)
     if (!url) throw new HandoffError(`gh issue create printed no issue URL: ${(result.stdout || result.stderr).trim().slice(0, 300)}`)
     const latest = this.store.conversation(conversation.key) ?? conversation
-    this.store.saveConversation({ ...latest, issue: { specId, url, at: now() }, updatedAt: now() })
+    const at = now()
+    this.store.saveConversation({ ...latest, issue: { specId, url, at }, updatedAt: at })
+    // WP8: watch the new issue for linked pull requests, even if this conversation later files another spec.
+    this.store.watchIssue(url, conversation.key, at)
     return { filed: true, url }
   }
   /** Posts the issue link in the thread once; safe to retry because it uses a receipted reply id. */

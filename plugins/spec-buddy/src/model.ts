@@ -23,12 +23,31 @@ export interface ConversationRecord {
   lastPostedSeq?: number
 }
 
+/**
+ * A filed issue watched for linked pull requests (WP8). Keyed by issue URL rather than kept on the conversation, so a
+ * conversation that files a second spec keeps relaying the first issue's pull requests.
+ */
+export interface IssueWatch {
+  /** The issue's browser URL, as `gh issue create` printed it. */
+  url: string
+  /** The conversation whose thread the pull request links go to. */
+  conversationKey: string
+  filedAt: string
+  /** Pull request URLs already posted (or found undeliverable), so each is relayed exactly once across restarts. */
+  relayed: string[]
+  lastPolledAt?: string
+  /** Set once the issue no longer needs polling; `reason` says why. */
+  done?: { at: string; reason: 'closed' | 'expired' | 'gone' | 'missing' }
+}
+
 /** Everything the core persists. */
 export interface StateData {
   version: 1
   conversations: Record<string, ConversationRecord>
   events: string[]
   receipts: Record<string, SendReceipt>
+  /** Filed issues watched for linked pull requests, by issue URL. */
+  issues: Record<string, IssueWatch>
 }
 
 /** A component health entry as the route and the start script read it. */

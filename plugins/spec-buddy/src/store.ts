@@ -2,7 +2,7 @@
 import { chmodSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { lockSync, type LockOptions } from 'proper-lockfile'
-import type { ConversationRecord, StateData } from './model.ts'
+import type { ConversationRecord, IssueWatch, StateData } from './model.ts'
 import type { SendReceipt } from './types.ts'
 
 /** Newest event ids and receipts kept to bound the state file. */
@@ -26,7 +26,7 @@ export class StateLock {
   }
 }
 
-const empty = (): StateData => ({ version: 1, conversations: {}, events: [], receipts: {} })
+const empty = (): StateData => ({ version: 1, conversations: {}, events: [], receipts: {}, issues: {} })
 
 /** Reads and writes the whole state atomically after every mutation. */
 export class StateStore {
@@ -43,7 +43,8 @@ export class StateStore {
       throw error
     }
     const parsed = JSON.parse(text) as Partial<StateData>
-    return { version: 1, conversations: parsed.conversations ?? {}, events: parsed.events ?? [], receipts: parsed.receipts ?? {} }
+    return { version: 1, conversations: parsed.conversations ?? {}, events: parsed.events ?? [], receipts: parsed.receipts ?? {},
+      issues: parsed.issues ?? {} }
   }
   private flush(): void {
     const temporary = `${this.path}.${process.pid}.tmp`
@@ -74,6 +75,19 @@ export class StateStore {
     this.data.receipts[replyId] = receipt
     const keys = Object.keys(this.data.receipts)
     if (keys.length > KEEP_RECEIPTS) for (const key of keys.slice(0, keys.length - KEEP_RECEIPTS)) delete this.data.receipts[key]
+    this.flush()
+  }
+  /** Every watched issue, finished ones included. */
+  issueWatches(): IssueWatch[] { return Object.values(this.data.issues) }
+  issueWatch(url: string): IssueWatch | undefined { return this.data.issues[url] }
+  /** Starts watching a filed issue for linked pull requests; a no-op when it is already watched. */
+  watchIssue(url: string, conversationKey: string, filedAt: string): void {
+    if (this.data.issues[url]) return
+    this.data.issues[url] = { url, conversationKey, filedAt, relayed: [] }
+    this.flush()
+  }
+  saveIssueWatch(watch: IssueWatch): void {
+    this.data.issues[watch.url] = watch
     this.flush()
   }
   /** For the health route: a few counters without leaking message text. */

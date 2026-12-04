@@ -213,6 +213,7 @@ Add an `@deepseek-ai/dsh-agent-preset` row to the bundle's `cordis.patch.yml`, m
 6. **WP6 Ops:** the profile template, `scripts/spec-buddy`, the hourly-check line, and the README.
 7. **WP7 (optional):** root `pnpm start/stop/status`.
 8. **WP8 (optional):** relay the PR link. Poll the filed issues for linked PRs and post each once in the thread.
+   *Done:* `src/pull-requests.ts`, configured by `spec-buddy.pullRequests`; see the plugin README, "Pull request links".
 
 ## 10. Tests (Spec Buddy's additions only)
 - Slack event → normalized message:

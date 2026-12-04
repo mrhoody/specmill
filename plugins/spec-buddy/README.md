@@ -16,6 +16,8 @@ dsh-superagent accepts the work; dsh-superagent's Policy does. Merging stays wit
   Providers register with the core's `chatProviders` service; nothing in the core names Slack.
 - The buddy's Session reads the repository checkout and the web, drafts the spec, asks the requester for approval, and
   files the issue. Its only tools are `spec_draft`, `spec_request_approval`, and `spec_handoff`.
+- When dsh-superagent links a pull request to a filed issue, Spec Buddy posts the pull request link in the originating
+  thread, once (see [Pull request links](#pull-request-links)).
 
 Spec Buddy files with its **own regular-user GitHub account**. dsh-superagent ignores issues written by its own account,
 and treats `[bot]` accounts and GitHub Apps as bots, so a machine user is required and must be added to
@@ -63,6 +65,36 @@ dsh-superagent's profile stays focused on Tickets.
    - **Sources:** make sure the GitHub Source receives new issues for `github.repo`.
 4. **Model** (optional). Set `model: <provider>/<model>` in the core config to override the profile default.
 
+## Pull request links
+
+The core plugin polls every filed issue for linked pull requests and posts each one's link once in the thread the spec
+came from, for example `dsh-superagent opened https://github.com/acme/widgets/pull/12 for https://github.com/acme/widgets/issues/7.`
+
+- **How it finds them.** One `gh api graphql` call per issue, run in plugin code with `GH_CONFIG_DIR=<github.configDir>`
+  (the model never sees the credential). It reads the issue's state, `closedByPullRequestsReferences` (GitHub's own
+  linked pull requests: a closing keyword or the Development sidebar, open or closed), and the issue timeline's
+  `ConnectedEvent`s and `CrossReferencedEvent`s. A pull request that only *mentions* the issue is relayed when
+  dsh-superagent's account (`github.agentLogin`) wrote it; anyone's closing link is relayed. Only pull requests in
+  `github.repo` are relayed.
+- **Exactly once.** The relayed pull request URLs are stored per issue in `state.json`, and each post uses a reply id
+  derived from the issue and pull request URLs, so neither a repeat poll nor a restart posts twice. A provider send that
+  throws is retried on the next poll; a thread that is `gone` is final, and that issue stops being watched.
+- **When it stops.** An issue stops being polled once it is closed and all its linked pull requests are relayed, or
+  `maxAgeDays` after it was filed.
+- **Health.** The `pullRequests` entry in the health route shows the last poll; a `gh` or send failure shows there as
+  `error` (so `status` exits 2) and polling continues. It returns to `ready` after the next clean poll.
+
+Optional settings under the core plugin's config (defaults shown):
+
+```yaml
+- id: spec-buddy
+  config:
+    pullRequests:
+      enabled: true          # false stops polling; issues filed meanwhile are picked up when turned back on
+      intervalSeconds: 300   # 60 to 86400
+      maxAgeDays: 30         # stop watching an issue this long after filing
+```
+
 ## Run
 
 ```sh
@@ -106,6 +138,7 @@ Check Spec Buddy too: run `plugins/spec-buddy/scripts/spec-buddy --profile spec-
   "github": { "state": "ready", "detail": "Signed in as spec-buddy-bot" },
   "state": { "state": "ready", "detail": "/…/state/spec-buddy" },
   "sessions": { "state": "ready", "detail": "No Session delivery has failed" },
+  "pullRequests": { "state": "ready", "detail": "Watching 1 filed issue for pull requests; 0 links posted this poll" },
   "providers": { "slack": { "state": "ready", "detail": "Connected over Socket Mode" }, "inbound": { "state": "ready", "detail": "…" } },
   "summary": { "conversations": 1, "approved": 1, "filed": 1 }
 }
@@ -117,8 +150,9 @@ It never contains tokens or message text.
 
 `pnpm check` in this package typechecks, runs the Spec Buddy tests, and builds `lib/`. Tests cover only what Spec Buddy
 adds: Slack normalization and filtering, dedupe, idempotent sends, long-text splitting, the approval gate, the gh
-identity check, issue rendering and repeat-handoff idempotency, the provider lifecycle, the state lock, and the bundle
-patch.
+identity check, issue rendering and repeat-handoff idempotency, the provider lifecycle, the state lock, the bundle
+patch, and the pull request relay (posted once, no repost after a restart, other repositories ignored, `gone` vs retry,
+`gh` failures in health, and disposal stopping the loop).
 
 ## Adding another chat platform
 

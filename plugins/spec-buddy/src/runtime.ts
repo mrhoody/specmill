@@ -6,6 +6,7 @@ import { Conversations } from './conversations.ts'
 import { Handoff } from './handoff.ts'
 import { conversationKey, sessionIdOf } from './ids.ts'
 import type { ConversationRecord, Health } from './model.ts'
+import { PullRequestRelay } from './pull-requests.ts'
 import { ChatProviders } from './service.ts'
 import { approvalProblem, isApprovalCommand } from './spec.ts'
 import { StateLock, StateStore } from './store.ts'
@@ -21,6 +22,8 @@ export interface HealthView {
   github: Health
   state: Health
   sessions: Health
+  /** WP8: polling filed issues for linked pull requests. */
+  pullRequests: Health
   providers: Record<string, Health>
   summary: { conversations: number; filed: number; approved: number }
   at: string
@@ -35,6 +38,7 @@ export class Runtime {
   readonly providers: ChatProviders
   readonly handoff: Handoff
   readonly conversations: Conversations
+  readonly pullRequests: PullRequestRelay
   private readonly lock: StateLock
   private readonly lifetime = new AbortController()
   private readonly health: { runtime: Health; github: Health; state: Health; sessions: Health }
@@ -57,6 +61,7 @@ export class Runtime {
       this.store = new StateStore(config.stateDir)
       this.providers = new ChatProviders(this.store)
       this.handoff = new Handoff(config, this.store, this.providers)
+      this.pullRequests = new PullRequestRelay({ config, store: this.store, providers: this.providers, signal: this.lifetime.signal })
       const assets = loadAssets()
       this.conversations = new Conversations({
         context: ctx, store: this.store, providers: this.providers, config, lifetime: this.lifetime.signal,
@@ -71,6 +76,7 @@ export class Runtime {
       void this.checkGithub()
       this.timer = setInterval(() => { void this.checkGithub() }, PROVIDER_HEALTH_MS)
       this.timer.unref()
+      this.pullRequests.start()
     } catch (error) {
       this.lock.free()
       throw error
@@ -79,7 +85,7 @@ export class Runtime {
   /** The current health view, including every provider and the GitHub identity check. */
   view(): HealthView {
     return { runtime: this.health.runtime, github: this.health.github, state: this.health.state, sessions: this.health.sessions,
-      providers: this.providers.health(), summary: this.store.summary(), at: now() }
+      pullRequests: this.pullRequests.health(), providers: this.providers.health(), summary: this.store.summary(), at: now() }
   }
   /** Stops timers and Sessions bindings, and releases the state lock. */
   stop(): void {

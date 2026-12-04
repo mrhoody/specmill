@@ -24,6 +24,8 @@ pnpm check     # typecheck, test and build every plugin
 pnpm dsh --version
 ```
 
+CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs `pnpm check` on Node 22 and 24 and builds the container image for every pull request and push to `main`.
+
 ## Run
 
 This section sets Specmill up in your own DSH home, on your own machine. To run it as a service, see

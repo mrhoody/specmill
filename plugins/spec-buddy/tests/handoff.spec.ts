@@ -60,6 +60,8 @@ describe('handoff', () => {
     await handoff.announce(store.conversation('fake:C1:T1')!, 'https://github.com/acme/widgets/issues/7')
     expect(provider.sent.filter(sent => sent.text.includes('issues/7'))).toHaveLength(1)
     expect(store.conversation('fake:C1:T1')?.issue?.url).toBe('https://github.com/acme/widgets/issues/7')
+    // WP8: the filed issue is watched for linked pull requests from the moment it is filed.
+    expect(store.issueWatch('https://github.com/acme/widgets/issues/7')).toMatchObject({ conversationKey: 'fake:C1:T1', relayed: [] })
   })
   it('refuses when the draft is not approved, without calling gh', async () => {
     store.saveConversation(conversation({ approval: undefined }))

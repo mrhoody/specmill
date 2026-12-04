@@ -106,6 +106,8 @@ not included yet. The same container also runs locally (`dsh/container/run.sh`) 
 [dsh/container/README.md](dsh/container/README.md) explains what each step changes, what the secrets must be, and the
 settings to save in the panel after the first start.
 
+To verify a deployment end to end once credentials exist, follow [docs/verification.md](docs/verification.md).
+
 ## Adding a plugin
 
 Create `plugins/<name>/` with its own `package.json`, run `pnpm install`, and add it to a profile with

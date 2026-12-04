@@ -8,7 +8,7 @@ specmill/
 │   ├── container/        # deployment: the Specmill container and the VM bootstrap script
 │   └── profiles/         # profile configuration templates
 └── plugins/              # one folder per DSH plugin, each with its own package.json and lockfile
-    ├── dsh-superagent/   # deepseek-ai/dsh-superagent-prototype@8c32a9d, unmodified (MIT)
+    ├── dsh-superagent/   # deepseek-ai/dsh-superagent-prototype@8c32a9d + local patches in PATCHES.md (MIT)
     ├── spec-buddy/       # chat planning agent that hands specs to dsh-superagent
     └── clean-reviewer/   # clean-context PR reviewer for dsh-superagent workers
 ```

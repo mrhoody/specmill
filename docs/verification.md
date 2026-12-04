@@ -1,7 +1,10 @@
 # End-to-end verification
 
-PRs #1 to #4 were tested without real credentials (CI builds the container image and runs `pnpm check`, but nothing in
-it talks to DeepSeek, GitHub or Slack). This runbook covers what is still unverified, for when the keys exist:
+PRs #1 to #4 were tested without real credentials. Since then, [the end-to-end tests](../e2e/README.md) run the whole
+flow in CI against local fakes of the model, Slack and GitHub: Slack request → approved spec → issue by Spec Buddy →
+dsh-superagent Ticket → worker branch and pull request → link back in Slack, with the allowed-list and account
+checks. What they can't show is how the real services behave: the model's own decisions, Slack's and GitHub's real APIs,
+tokens and scopes, the container and the VMs. This runbook covers that, for when the keys exist:
 
 | Scenario | From | Needs |
 | --- | --- | --- |

@@ -48,7 +48,9 @@ dsh-superagent's profile stays focused on Tickets.
 
 1. **Slack app with Socket Mode enabled.** App-level token `xapp-…`, bot token `xoxb-…`, and bot scopes
    `app_mentions:read`, `chat:write`, `im:history`, `im:read`, `channels:history`. Invite the bot to the channels you
-   list. An empty `channels` or `allowedUsers` list means Spec Buddy listens to nobody.
+   list. An empty `channels` or `allowedUsers` list means Spec Buddy listens to nobody. Leave `apiUrl` unset: it
+   points both Slack clients at another Web API root, which only the end-to-end tests ([`e2e/`](../../e2e/README.md))
+   use, for their fake Slack.
 2. **Spec Buddy's GitHub machine user.** Sign it in with a dedicated config directory, not the operator's:
 
    ```sh

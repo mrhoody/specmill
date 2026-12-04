@@ -1,0 +1,25 @@
+#!/usr/bin/env node
+// A stand-in for the GitHub CLI: forwards the call to the fake GitHub at $FAKE_GITHUB_URL and replays its answer.
+// stdin is read only when an argument asks for it ("-" after --body-file or --input), as gh would.
+import { readFileSync } from 'node:fs'
+
+const args = process.argv.slice(2)
+const url = process.env.FAKE_GITHUB_URL
+if (!url) {
+  process.stderr.write('fake gh: FAKE_GITHUB_URL is not set\n')
+  process.exit(4)
+}
+const wantsStdin = args.some((arg, index) => arg === '-' && ['--body-file', '--input', '-F', '--field'].includes(args[index - 1] ?? ''))
+  || args.some(arg => /^[^=]+=@-$/.test(arg))
+const stdin = wantsStdin ? readFileSync(0, 'utf8') : ''
+try {
+  const response = await fetch(`${url}/gh`, { method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ args, stdin, cwd: process.cwd(), configDir: process.env.GH_CONFIG_DIR ?? '', login: process.env.FAKE_GH_LOGIN ?? '' }) })
+  const result = await response.json()
+  process.stdout.write(result.stdout ?? '')
+  process.stderr.write(result.stderr ?? '')
+  process.exit(result.code ?? 1)
+} catch (error) {
+  process.stderr.write(`fake gh: cannot reach the fake GitHub: ${error}\n`)
+  process.exit(4)
+}

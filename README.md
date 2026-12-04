@@ -21,10 +21,14 @@ builds and tests against the DSH libraries it pins, independent of `dsh/` and of
 ```sh
 pnpm install   # installs dsh/ and every plugin
 pnpm check     # typecheck, test and build every plugin
+pnpm e2e       # both services end to end, against local fakes of the model, Slack and GitHub (about 3 minutes)
 pnpm dsh --version
 ```
 
-CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs `pnpm check` on Node 22 and 24 and builds the container image for every pull request and push to `main`.
+CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs `pnpm check` on Node 22 and 24, runs the end-to-end
+tests, and builds the container image for every pull request and push to `main`. The end-to-end tests
+([e2e/README.md](e2e/README.md)) need no credentials: they cover the wiring between Slack, Spec Buddy, GitHub and
+dsh-superagent, and [docs/verification.md](docs/verification.md) covers what only the real services can show.
 
 ## Run
 
@@ -123,6 +127,7 @@ To verify a deployment end to end once credentials exist, follow [docs/verificat
 
 ## Docs
 
+- [e2e/README.md](e2e/README.md): the end-to-end tests, what they cover, and how the fakes work.
 - [docs/verification.md](docs/verification.md): the end-to-end checks that need real credentials, and the accounts
   and tokens they need. None has been run yet.
 - [docs/handoffs/](docs/handoffs/): design records for work handed to an agent (Spec Buddy).

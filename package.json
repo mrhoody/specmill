@@ -11,6 +11,7 @@
     "dsh": "pnpm --filter specmill-dsh exec dsh",
     "start": "./scripts/services start",
     "stop": "./scripts/services stop",
-    "status": "./scripts/services status"
+    "status": "./scripts/services status",
+    "e2e": "pnpm build && pnpm --filter @specmill/e2e check"
   }
 }

@@ -73,6 +73,8 @@ export const SlackConfig = z.object({
   channels: z.array(z.string().min(1)).default([]),
   /** Slack user ids allowed to talk to Spec Buddy; empty means nobody. */
   allowedUsers: z.array(z.string().min(1)).default([]),
+  /** The Web API root, ending in `/api/`. Leave unset for Slack itself; the end-to-end tests point it at a fake Slack. */
+  apiUrl: z.url({ protocol: /^https?$/ }).refine(url => url.endsWith('/api/'), { message: 'apiUrl must end with /api/' }).optional(),
 }).strict()
 export type SlackConfig = z.infer<typeof SlackConfig>
 
@@ -173,18 +175,21 @@ export class SlackProvider implements ChatProvider<SlackConfig> {
     return `${this.teamUrl.replace(/\/$/, '')}/app_redirect?channel=${channel}${messageTs}`
   }
   health(): ProviderHealth { return this.healthState }
+  /** Web API options for both clients: Slack's own root unless `apiUrl` overrides it. */
+  clientOptions(): { slackApiUrl?: string } { return this.config.apiUrl ? { slackApiUrl: this.config.apiUrl } : {} }
   /** Authenticates, then listens for mentions, DMs, and approval buttons. */
   async start(host: ChatHost): Promise<void> {
     this.host = host
     this.stopping = false
     this.healthState = { state: 'starting', detail: 'Connecting to Slack' }
-    this.web = this.deps.web ?? new WebClient(this.config.botToken) as unknown as SlackWeb
+    this.web = this.deps.web ?? new WebClient(this.config.botToken, this.clientOptions()) as unknown as SlackWeb
     const auth = await this.web.auth.test()
     this.botUserId = auth.user_id
     this.teamUrl = auth.url ?? (auth.team_domain ? `https://${auth.team_domain}.slack.com` : '')
     if (!this.botUserId) throw new Error('Slack auth.test did not return a bot user id')
     if (!this.config.allowedUsers.length) this.healthState = { state: 'error', detail: 'allowedUsers is empty, so Spec Buddy ignores every message' }
-    this.socket = this.deps.socket ?? new SocketModeClient({ appToken: this.config.appToken }) as unknown as SlackSocket
+    this.socket = this.deps.socket ?? new SocketModeClient({ appToken: this.config.appToken,
+      clientOptions: this.clientOptions() }) as unknown as SlackSocket
     this.socket.on('app_mention', payload => { void this.event(payload as SlackSocketPayload, 'mention') })
     this.socket.on('message', payload => { void this.event(payload as SlackSocketPayload, 'message') })
     this.socket.on('interactive', payload => { void this.interactive(payload as SlackInteractivePayload) })

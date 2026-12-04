@@ -8,7 +8,7 @@ specmill/
 │   ├── container/        # deployment: the Specmill container and the VM bootstrap script
 │   └── profiles/         # profile configuration templates
 └── plugins/              # one folder per DSH plugin, each with its own package.json and lockfile
-    ├── dsh-superagent/   # deepseek-ai/dsh-superagent-prototype@8c32a9d, unmodified (MIT)
+    ├── dsh-superagent/   # deepseek-ai/dsh-superagent-prototype@8c32a9d + local patches in PATCHES.md (MIT)
     ├── spec-buddy/       # chat planning agent that hands specs to dsh-superagent
     └── clean-reviewer/   # clean-context PR reviewer for dsh-superagent workers
 ```
@@ -23,6 +23,8 @@ pnpm install   # installs dsh/ and every plugin
 pnpm check     # typecheck, test and build every plugin
 pnpm dsh --version
 ```
+
+CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs `pnpm check` on Node 22 and 24 and builds the container image for every pull request and push to `main`.
 
 ## Run
 
@@ -77,7 +79,7 @@ described in their READMEs.
 ## Deploy
 
 The suggested way to deploy Specmill is a container on a VM. [dsh/container/](dsh/container/README.md) packages
-the pinned runtime and Specmill's plugins as one Docker container. Its `bootstrap-vm.sh` prepares a fresh Ubuntu
+the pinned runtime and Specmill's plugins as one Docker image. Its `bootstrap-vm.sh` prepares a fresh Ubuntu
 24.04 or Debian 12 VM to run it:
 - hardened SSH;
 - a firewall that allows only SSH;
@@ -101,10 +103,23 @@ from your own environment and credentials.
    DETACH=1 ~/specmill/dsh/container/run.sh
    ```
 
-The container currently deploys the `superagent` profile, which runs dsh-superagent with clean-reviewer; spec-buddy is
-not included yet. The same container also runs locally (`dsh/container/run.sh`) for a trial.
+3. Optionally start Spec Buddy in a second container from the same image, with its own GitHub machine user and Slack
+   app. Add `-L 3083:127.0.0.1:3083` to the SSH command for its panel:
+
+   ```sh
+   export SPEC_BUDDY_GH_TOKEN=...  SLACK_APP_TOKEN=xapp-...  SLACK_BOT_TOKEN=xoxb-...  AGENT_LOGIN=<agent login>
+   export SPEC_BUDDY_SLACK_USERS=...  SPEC_BUDDY_SLACK_CHANNELS=...
+   SERVICE=spec-buddy DETACH=1 ~/specmill/dsh/container/run.sh
+   ```
+
+The default container runs the `superagent` profile, dsh-superagent with clean-reviewer, on port 3082. With
+`SERVICE=spec-buddy`, a container runs the `spec-buddy` profile on port 3083. Each service has its own container, so
+they restart independently and Spec Buddy never shares dsh-superagent's `gh` shims or credentials. The same containers
+also run locally (`dsh/container/run.sh`) for a trial.
 [dsh/container/README.md](dsh/container/README.md) explains what each step changes, what the secrets must be, and the
 settings to save in the panel after the first start.
+
+To verify a deployment end to end once credentials exist, follow [docs/verification.md](docs/verification.md).
 
 ## Adding a plugin
 

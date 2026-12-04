@@ -1,6 +1,13 @@
 #!/bin/sh
-# Signs the agent's gh in from AGENT_GH_TOKEN, clones the test repository, and runs the superagent profile in the foreground.
+# Runs one Specmill service in the foreground, chosen by SERVICE. The default, superagent, signs the agent's gh in from
+# AGENT_GH_TOKEN, clones the test repository, and runs the superagent profile. SERVICE=spec-buddy runs Spec Buddy instead
+# (entrypoint-spec-buddy.sh), in its own container.
 set -eu
+case "${SERVICE:-superagent}" in
+  superagent) ;;
+  spec-buddy) exec entrypoint-spec-buddy.sh ;;
+  *) echo "Unknown SERVICE '$SERVICE'; use superagent (the default) or spec-buddy." >&2; exit 1 ;;
+esac
 : "${DEEPSEEK_API_KEY:?Pass DEEPSEEK_API_KEY (the DeepSeek API key the agent and the reviewer use).}"
 
 if [ -n "${AGENT_GH_TOKEN:-}" ]; then

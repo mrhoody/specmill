@@ -1,0 +1,3 @@
+#!/bin/sh
+# Spec Buddy's GitHub CLI: its own config directory, holding only Spec Buddy's machine-user login (github.configDir).
+GH_CONFIG_DIR="$HOME/.config/gh-spec-buddy" exec gh "$@"

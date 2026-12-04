@@ -2,6 +2,11 @@
 
 > For a DeepSeek Harness session in Creator mode, working in the `specmill` checkout.
 
+> **Status (December 2026):** built. WP1 to WP7 merged in PR #1 and WP8 (the PR-link relay) in PR #4, which also
+> added a container deployment (`SERVICE=spec-buddy` in `dsh/container/`) next to the host install in section 8. The
+> "Done when" checks in section 11 need the operator inputs in section 12 and have not been run yet; they are
+> scenarios C to E in [`docs/verification.md`](../verification.md). This document is kept as the design record.
+
 ## 1. Goal
 Build **Spec Buddy**: a team member @mentions it in Slack, or DMs it, to turn an idea into a spec that is ready to
 build. Once the person who asked approves the spec, Spec Buddy files it as a GitHub issue that mentions the

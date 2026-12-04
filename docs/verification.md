@@ -1,15 +1,15 @@
 # End-to-end verification
 
-The merged PRs were tested without real credentials. This runbook covers what is still unverified, for when the
-keys exist:
+PRs #1 to #4 were tested without real credentials (CI builds the container image and runs `pnpm check`, but nothing in
+it talks to DeepSeek, GitHub or Slack). This runbook covers what is still unverified, for when the keys exist:
 
 | Scenario | From | Needs |
 | --- | --- | --- |
 | [A. Container on x86 VMs with a full ticket](#a-container-on-x86-vms-with-a-full-ticket) | PR #3 | DeepSeek key, agent GitHub account, test repo, two VMs |
 | [B. Clean review inside a ticket](#b-clean-review-inside-a-ticket) | PR #2 | Same as A (run it in the same container) |
 | [C. Slack to Ticket through Spec Buddy](#c-slack-to-ticket-through-spec-buddy) | PR #1 | A's accounts, plus a Slack app and Spec Buddy's GitHub machine user |
-| [D. Spec Buddy in the container](#d-spec-buddy-in-the-container-after-it-lands) | after it lands | As C |
-| [E. PR link relayed to the Slack thread](#e-pr-link-relayed-to-the-slack-thread-after-it-lands) | after it lands | As C |
+| [D. Spec Buddy in the container](#d-spec-buddy-in-the-container) | PR #4 | As C, plus a VM from A |
+| [E. PR link relayed to the Slack thread](#e-pr-link-relayed-to-the-slack-thread) | PR #4 | As C |
 
 Run them in order: A sets up the accounts that B and C reuse. Each scenario ends with a cleanup.
 
@@ -296,54 +296,120 @@ gh issue close <n> --repo owner/name
 Leave the Slack app installed for D and E. To start Spec Buddy from scratch, remove `<stateDir>/state.json` while it
 is stopped.
 
-## D. Spec Buddy in the container (after it lands)
+## D. Spec Buddy in the container
 
-Placeholder: spec-buddy packaged in the container on port 3083. Fill in the exact variable names and commands from
-`dsh/container/README.md` when the change merges.
+Verifies the spec-buddy container from PR #4: a second container from the same image, `specmill-spec-buddy`, started
+with `SERVICE=spec-buddy` and published on the host's `127.0.0.1:3083` (`dsh/container/README.md`, Run on a VM). Its
+whole configuration comes from the environment; `dsh/container/entrypoint-spec-buddy.sh` writes the profile patch.
 
 ### Prerequisites
 
-- Everything in C, passed to the container as its README specifies (Slack tokens, Spec Buddy's GitHub token, channel
-  and user ids, agent login). Confirm the Slack tokens and Spec Buddy's token are kept out of the DSH process the way
-  `AGENT_GH_TOKEN` is.
+- A VM from A with superagent running in `specmill-superagent`.
+- C's Slack app and Spec Buddy's machine user, as environment variables instead of a profile patch:
+  `SPEC_BUDDY_GH_TOKEN` (the machine user's token; it needs to read the repository and open issues),
+  `SLACK_APP_TOKEN` (`xapp-…`), `SLACK_BOT_TOKEN` (`xoxb-…`), `AGENT_LOGIN` (the agent's login),
+  `SPEC_BUDDY_SLACK_USERS` and `SPEC_BUDDY_SLACK_CHANNELS` (comma-separated ids), optionally `SPEC_BUDDY_MODEL`.
+  `DEEPSEEK_API_KEY` and `SUPERAGENT_REPO` are the same as A's.
+- superagent's Policy allows Spec Buddy's login (as in C).
+- The container is disposable: Spec Buddy's conversations, approvals and filed-issue records are deleted when it
+  stops. Don't stop it in the middle of a conversation you want to keep.
 
 ### Steps
 
-1. Rebuild and start on a VM from A with both ports tunnelled:
-   `ssh -L 3082:127.0.0.1:3082 -L 3083:127.0.0.1:3083 dsh@<vm>`, then `run.sh` as documented.
-2. `docker exec specmill-superagent curl -s http://127.0.0.1:3083/spec-buddy/api/health | jq` (adjust the container
-   name if it changes).
-3. Repeat C steps 3 to 8 and 10.
+1. As `dsh` on the VM, with both panels tunnelled:
+
+   ```sh
+   ssh -L 3082:127.0.0.1:3082 -L 3083:127.0.0.1:3083 dsh@<vm>
+   export DEEPSEEK_API_KEY=...  SUPERAGENT_REPO=owner/name  AGENT_LOGIN=<agent login>
+   export SPEC_BUDDY_GH_TOKEN=...  SLACK_APP_TOKEN=xapp-...  SLACK_BOT_TOKEN=xoxb-...
+   export SPEC_BUDDY_SLACK_USERS=U...  SPEC_BUDDY_SLACK_CHANNELS=C...
+   SERVICE=spec-buddy DETACH=1 ~/specmill/dsh/container/run.sh
+   docker logs specmill-spec-buddy 2>&1 | head -20
+   ```
+
+   Expect `gh-spec-buddy signed in as <spec buddy login>` and no warning about empty users or channels.
+2. Health: `docker exec specmill-spec-buddy curl -s http://127.0.0.1:3083/spec-buddy/api/health | jq`. Expect
+   `runtime`, `github`, `state` and `providers.slack` `ready`, and `pullRequests` present.
+3. Secrets: the tokens must not reach DSH or the logs.
+
+   ```sh
+   docker logs specmill-spec-buddy 2>&1 | grep -E 'xapp-|xoxb-|gh[pousr]_|github_pat_' && echo LEAK || echo ok
+   # DSH is PID 1: the entrypoint execs it
+   docker exec specmill-spec-buddy sh -c 'tr "\0" "\n" < /proc/1/environ' \
+     | grep -E '^(SLACK_|SPEC_BUDDY_GH_TOKEN|AGENT_GH_TOKEN|GH_TOKEN|GITHUB_TOKEN)=' && echo LEAK || echo ok
+   docker exec specmill-spec-buddy sh -c 'stat -c %a ~/.dsh/profiles/spec-buddy/cordis.patch.yml'   # expect 600
+   ```
+
+4. Refusals (each should stop the container with a one-line `spec-buddy:` error and no token in the output):
+   - `SPEC_BUDDY_GH_TOKEN` set to the agent's token: "signs in as the agent".
+   - `SLACK_APP_TOKEN` set to the `xoxb-` token: "must be the Slack app-level token".
+   - an unset required variable: `run.sh` names it before building.
+5. Repeat C steps 3 to 8 and 10 against this container.
+6. Independence: `docker restart specmill-superagent`, then check that Spec Buddy's health stays `ready`, and the
+   reverse. (`docker restart` keeps a container's files; `docker stop` deletes it, because `run.sh` starts it with
+   `--rm`.)
 
 ### Pass criteria
 
-- [ ] Both profiles start in the one container; each health route answers on its own port.
-- [ ] Spec Buddy's `github` part is signed in as its machine user, not the agent; the agent's `gh-agent` is unchanged.
-- [ ] C's pass criteria hold, except the host-script independence check.
-- [ ] No Slack or GitHub secret appears in `docker logs`.
+- [ ] Both containers run side by side; each panel answers only through its own tunnel port.
+- [ ] Spec Buddy's `github` part is signed in as its machine user; `gh-agent` in `specmill-superagent` is unchanged.
+- [ ] Every refusal in step 4 happens, with no secret in the output.
+- [ ] No Slack or GitHub secret appears in `docker logs` or in the DSH process's environment; the profile patch is
+      mode 600.
+- [ ] C's pass criteria hold, with step 6 in place of the host-script independence check.
 
 ### Cleanup
 
-As C, then `docker stop` the container.
+As C for the issue and PR, then `docker stop specmill-spec-buddy`.
 
-## E. PR link relayed to the Slack thread (after it lands)
+## E. PR link relayed to the Slack thread
 
-Placeholder: when superagent links a PR to an issue Spec Buddy filed, Spec Buddy posts the PR link in the original
-Slack thread. Fill in the mechanism and any new settings from `plugins/spec-buddy/README.md` when it merges.
+Verifies WP8 from PR #4 (`plugins/spec-buddy/README.md`, Pull request links). Spec Buddy polls each issue it filed
+with one `gh api graphql` query, as its own machine user, and posts each linked pull request in `github.repo` once in
+the thread the spec came from. A PR counts as linked when GitHub lists it as closing the issue, or when it
+cross-references the issue and its author is `github.agentLogin`. Settings: `spec-buddy.pullRequests.enabled`
+(default `true`), `intervalSeconds` (default `300`), `maxAgeDays` (default `30`).
+
+Run E on the host install from C, not in the container: the restart check needs Spec Buddy's state to survive, and
+the container deletes it on stop. For a faster run, set `pullRequests.intervalSeconds: 60` in
+`~/.dsh/profiles/spec-buddy/cordis.patch.yml` and restart.
 
 ### Steps
 
-1. Run C (or D) through step 8 and let superagent open a PR for the issue.
-2. Watch the Slack thread.
-3. Restart Spec Buddy and wait one more polling interval.
+1. Run C through step 8 and let superagent open a PR for the issue.
+2. Note how superagent linked it, since the relay depends on that:
+
+   ```sh
+   gh pr view <pr> --repo owner/name --json author,body,closingIssuesReferences \
+     --jq '.author.login, (.closingIssuesReferences | map(.number)), (.body | test("#<n>"))'
+   ```
+
+   Expect the agent's login (matching `github.agentLogin`, ignoring case) and the issue in the closing references, or
+   at least a mention of `#<n>` in the body.
+3. Within one polling interval, the Slack thread gets `dsh-superagent opened <PR url> for <issue url>.`
+4. Wait for another interval; nothing new is posted.
+5. `plugins/spec-buddy/scripts/spec-buddy restart`, wait one more interval; nothing new is posted.
+6. Open an unrelated PR in the test repository (your own account) whose body says `see #<n>`, without a closing
+   keyword. Nothing is posted.
+7. Health: `curl -s http://127.0.0.1:3083/spec-buddy/api/health | jq .pullRequests` is `ready`.
+8. Merge or close superagent's PR and close the issue. After the next poll, the issue is no longer watched (no more
+   `gh` calls for it in the log).
 
 ### Pass criteria
 
-- [ ] The thread gets one message with the PR URL once superagent links the PR to the issue.
-- [ ] The link is not posted again after a restart or a second poll.
-- [ ] A PR not linked to a Spec Buddy issue produces no Slack message.
-- [ ] `scripts/spec-buddy status` stays at 0.
+- [ ] The thread gets exactly one message for superagent's PR, within one interval.
+- [ ] No repeat after a second poll or after a restart.
+- [ ] The unrelated PR from step 6 produces no message.
+- [ ] `pullRequests` health is `ready` and `scripts/spec-buddy status` exits 0.
+- [ ] The query works with the machine user's token (if it fails, `pullRequests` shows `error` and `status` exits 2:
+      record the error, which is likely a missing scope).
+
+### Known limitation
+
+If the Slack provider is registered but failed to start (for example after a bad token), it answers `gone` to a send,
+and Spec Buddy stops watching that issue for good. Fix the provider, then check that issues filed before the failure
+still relay; if they don't, report it as a follow-up.
 
 ### Cleanup
 
-As C.
+As C. Close the unrelated PR from step 6 with `--delete-branch`.

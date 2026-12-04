@@ -64,6 +64,13 @@ the agent and the panel are reachable only by you over SSH.
   dedicated agent account. Never use a classic token with access to all repositories: the agent can run any command
   in its container.
 
+  dsh-superagent finds requests through the agent account's notifications, which GitHub may not serve to
+  fine-grained tokens. Check before relying on one:
+  `GH_TOKEN=<token> gh api 'notifications?per_page=1' --silent && echo ok`. If it fails, use a classic token (`repo`,
+  `notifications`) of a dedicated agent account that is a collaborator on the test repository only, or turn on the
+  GitHub Source's option to receive all new issues. [docs/verification.md](../../docs/verification.md), scenario A,
+  covers this.
+
 For Spec Buddy, also (see [plugins/spec-buddy/README.md](../../plugins/spec-buddy/README.md), Operator inputs):
 
 - **Spec Buddy's own GitHub token** (`SPEC_BUDDY_GH_TOKEN`), for a separate regular-user machine account, never the

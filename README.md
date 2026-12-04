@@ -121,6 +121,14 @@ settings to save in the panel after the first start.
 
 To verify a deployment end to end once credentials exist, follow [docs/verification.md](docs/verification.md).
 
+## Docs
+
+- [docs/verification.md](docs/verification.md): the end-to-end checks that need real credentials, and the accounts
+  and tokens they need. None has been run yet.
+- [docs/handoffs/](docs/handoffs/): design records for work handed to an agent (Spec Buddy).
+- [plugins/dsh-superagent/PATCHES.md](plugins/dsh-superagent/PATCHES.md): local changes to the vendored
+  dsh-superagent, and [docs/upstream/](docs/upstream/) for the matching draft reports to upstream.
+
 ## Adding a plugin
 
 Create `plugins/<name>/` with its own `package.json`, run `pnpm install`, and add it to a profile with

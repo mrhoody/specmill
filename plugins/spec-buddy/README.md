@@ -83,6 +83,9 @@ came from, for example `dsh-superagent opened https://github.com/acme/widgets/pu
   `maxAgeDays` after it was filed.
 - **Health.** The `pullRequests` entry in the health route shows the last poll; a `gh` or send failure shows there as
   `error` (so `status` exits 2) and polling continues. It returns to `ready` after the next clean poll.
+- **Limitation.** A Slack provider that is registered but failed to start answers `gone`, so an issue polled in that
+  state stops being watched for good. A provider that is still starting is skipped instead. Live behaviour of the
+  relay is checked in scenario E of [docs/verification.md](../../docs/verification.md).
 
 Optional settings under the core plugin's config (defaults shown):
 

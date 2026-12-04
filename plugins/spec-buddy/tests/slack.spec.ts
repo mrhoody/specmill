@@ -146,3 +146,14 @@ describe('Slack provider', () => {
     expect(socket.disconnected).toBe(1)
   })
 })
+
+describe('apiUrl', () => {
+  it('points both Slack clients at another Web API root only when set', async () => {
+    const { SlackConfig } = await import('../src/providers/slack.ts')
+    expect(new SlackProvider(config).clientOptions()).toEqual({})
+    const custom = SlackConfig.parse({ ...config, apiUrl: 'http://127.0.0.1:9000/api/' })
+    expect(new SlackProvider(custom).clientOptions()).toEqual({ slackApiUrl: 'http://127.0.0.1:9000/api/' })
+    expect(SlackConfig.safeParse({ ...config, apiUrl: 'http://127.0.0.1:9000/' }).success).toBe(false)
+    expect(SlackConfig.safeParse({ ...config, apiUrl: 'ftp://example.com/api/' }).success).toBe(false)
+  })
+})

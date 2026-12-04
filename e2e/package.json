@@ -1,0 +1,23 @@
+{
+  "name": "@specmill/e2e",
+  "author": "Specmill",
+  "license": "MIT",
+  "version": "0.1.0",
+  "private": true,
+  "description": "End-to-end tests that run Specmill's DSH profiles against local fakes of the model, Slack and GitHub.",
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "check": "pnpm typecheck && pnpm test"
+  },
+  "dependencies": {
+    "ws": "8.18.3"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.0",
+    "@types/ws": "8.18.1",
+    "typescript": "6.0.3",
+    "vitest": "4.1.8"
+  }
+}
